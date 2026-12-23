@@ -16,6 +16,8 @@ import static java.nio.file.StandardOpenOption.WRITE;
 
 record DownloadContext(byte[] hash, URL url, String fileName) {
 
+    public static final Long MAX_DOWNLOAD_SIZE = 134217728; // 128MiB or ~134.22MB
+    
     public Path getOutputFile(final Path outputDir) {
         final Path cacheDir = outputDir.resolve("cache");
         return cacheDir.resolve(this.fileName);
@@ -55,7 +57,7 @@ record DownloadContext(byte[] hash, URL url, String fileName) {
             final ReadableByteChannel source = Channels.newChannel(this.url.openStream());
             final FileChannel fileChannel = FileChannel.open(outputFile, CREATE, WRITE, TRUNCATE_EXISTING)
         ) {
-            fileChannel.transferFrom(source, 0, Long.MAX_VALUE);
+            fileChannel.transferFrom(source, 0, MAX_DOWNLOAD_SIZE);
         } catch (final IOException e) {
             System.err.println("Failed to download " + this.fileName);
             e.printStackTrace();
