@@ -12,6 +12,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 class Util {
+    public static final int FILE_BUFFER_SIZE_INITIAL = 32768; // 32KiB / ~32.77KB
+    public static final int FILE_BUFFER_SIZE_GROWTH_FACTOR = 2; // Double it.
+    public static final int FILE_SIZE_LIMIT = 268435456; // 256MiB / ~268.44MB
 
     private Util() {}
 
@@ -37,15 +40,35 @@ class Util {
         try (in) {
             // In a test this was 12 ms quicker than a ByteBuffer
             // and for some reason that matters here.
-            byte[] buffer = new byte[16 * 1024];
+            byte[] buffer = new byte[FILE_BUFFER_SIZE_INITIAL];
             int off = 0;
             int read;
+
+            // TODO: Consider network mounted file systems; IOException thrown
+            // by `in.read` could also include network failures.
+
             while ((read = in.read(buffer, off, buffer.length - off)) != -1) {
                 off += read;
+
                 if (off == buffer.length) {
-                    buffer = Arrays.copyOf(buffer, buffer.length * 2);
+                    // Check for more data to read
+                    int next = in.read();
+                    if (next == -1) break;
+
+                    // expand the buffer
+                    int newBufferLength = data.length * FILE_BUFFER_SIZE_GROWTH_FACTOR;
+                    if (newBufferLength > FILE_SIZE_LIMIT) {
+                        throw new FileTooBigException();
+                    }
+                    buffer = Arrays.copyOf(data, newBufferLength);
+
+                    // don't forget the extra byte found for checking remainder
+                    buffer[offset++] = (byte) next;
                 }
             }
+
+            // return a copy to properly reflect the length
+            // an FS.getFileLength would be wonderful!
             return Arrays.copyOfRange(buffer, 0, off);
         }
     }
