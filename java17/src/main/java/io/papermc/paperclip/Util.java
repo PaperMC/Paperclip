@@ -75,11 +75,20 @@ class Util {
         return Arrays.equals(hash, sha256Digest.digest(data));
     }
     static boolean isFileValid(final Path file, final byte[] hash) {
-        if (Files.exists(file)) {
-            final byte[] fileBytes = readBytes(file);
-            return isDataValid(fileBytes, hash);
+        if (!Files.exists(file)) {
+            return false;
         }
-        return false;
+
+        try (final InputStream in = Files.newInputStream(file)) {
+            final byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                sha256Digest.update(buffer, 0, read);
+            }
+            return Arrays.equals(hash, sha256Digest.digest());
+        } catch (final IOException e) {
+            throw fail("Failed to read all of the data from " + file.toAbsolutePath(), e);
+        }
     }
 
     static byte[] fromHex(final String s) {
